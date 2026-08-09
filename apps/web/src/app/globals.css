@@ -1,0 +1,384 @@
+@import "tailwindcss";
+
+/* ═══════════════════════════════════════════════════════════════
+   Nafas Nutrition Clinic — Design System
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ─── Google Fonts ─────────────────────────────────── */
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&family=Tajawal:wght@300;400;500;700&family=Montserrat:wght@300;400;500;600;700;800&display=swap');
+
+/* ─── CSS Custom Properties (Design Tokens) ───────── */
+@theme {
+  /* Brand Colors */
+  --color-nafas-primary: #2E5A3D;
+  --color-nafas-primary-light: #6FAF7B;
+  --color-nafas-primary-dark: #1D3D29;
+  --color-nafas-secondary: #A8CBA1;
+  --color-nafas-accent: #EADFC6;
+  --color-nafas-rose: #D5B7B8;
+  --color-nafas-gold: #D5B78B;
+  --color-nafas-cream: #FAF8F2;
+  --color-nafas-sage: #DDEADF;
+
+  /* Functional */
+  --color-nafas-success: #3E9B68;
+  --color-nafas-warning: #D99A3E;
+  --color-nafas-error: #C85A54;
+  --color-nafas-info: #4A88A8;
+
+  /* Neutrals */
+  --color-nafas-dark: #333333;
+  --color-nafas-gray-700: #4A4A4A;
+  --color-nafas-gray-500: #8A8A8A;
+  --color-nafas-gray-300: #C4C4C4;
+  --color-nafas-gray-100: #F0F0F0;
+  --color-nafas-white: #FFFFFF;
+
+  /* Typography */
+  --font-family-cairo: 'Cairo', sans-serif;
+  --font-family-tajawal: 'Tajawal', sans-serif;
+  --font-family-montserrat: 'Montserrat', sans-serif;
+
+  /* Spacing Scale */
+  --spacing-section: 6rem;
+  --spacing-section-sm: 4rem;
+
+  /* Border Radius */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+  --radius-full: 9999px;
+
+  /* Shadows */
+  --shadow-card: 0 2px 20px rgba(46, 90, 61, 0.08);
+  --shadow-card-hover: 0 8px 30px rgba(46, 90, 61, 0.12);
+  --shadow-dropdown: 0 10px 40px rgba(0, 0, 0, 0.1);
+  --shadow-glow: 0 0 30px rgba(111, 175, 123, 0.2);
+}
+
+/* ─── Base Styles ──────────────────────────────────── */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family: var(--font-family-cairo), var(--font-family-tajawal), sans-serif;
+  color: var(--color-nafas-dark);
+  background-color: var(--color-nafas-white);
+  line-height: 1.7;
+  direction: rtl;
+}
+
+/* RTL support */
+[dir="ltr"] body,
+body.ltr {
+  direction: ltr;
+}
+
+/* ─── Typography ───────────────────────────────────── */
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-family-cairo), sans-serif;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-nafas-primary);
+}
+
+h1 { font-size: 3rem; letter-spacing: -0.02em; }
+h2 { font-size: 2.25rem; }
+h3 { font-size: 1.5rem; }
+h4 { font-size: 1.25rem; }
+
+.heading-en {
+  font-family: var(--font-family-montserrat), sans-serif;
+}
+
+p {
+  color: var(--color-nafas-gray-700);
+  font-size: 1.05rem;
+  line-height: 1.8;
+}
+
+/* ─── Buttons ──────────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 2rem;
+  font-family: var(--font-family-cairo), sans-serif;
+  font-weight: 600;
+  font-size: 1rem;
+  border: none;
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--color-nafas-primary), var(--color-nafas-primary-light));
+  color: white;
+  box-shadow: 0 4px 15px rgba(46, 90, 61, 0.3);
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(46, 90, 61, 0.4);
+}
+
+.btn-secondary {
+  background: var(--color-nafas-cream);
+  color: var(--color-nafas-primary);
+  border: 2px solid var(--color-nafas-sage);
+}
+
+.btn-secondary:hover {
+  background: var(--color-nafas-sage);
+  border-color: var(--color-nafas-primary-light);
+}
+
+.btn-outline {
+  background: transparent;
+  color: var(--color-nafas-primary);
+  border: 2px solid var(--color-nafas-primary);
+}
+
+.btn-outline:hover {
+  background: var(--color-nafas-primary);
+  color: white;
+}
+
+.btn-lg {
+  padding: 1rem 2.5rem;
+  font-size: 1.1rem;
+  border-radius: var(--radius-xl);
+}
+
+.btn-sm {
+  padding: 0.5rem 1.25rem;
+  font-size: 0.875rem;
+}
+
+/* ─── Cards ────────────────────────────────────────── */
+.card {
+  background: white;
+  border-radius: var(--radius-xl);
+  padding: 2rem;
+  box-shadow: var(--shadow-card);
+  transition: all 0.3s ease;
+  border: 1px solid rgba(168, 203, 161, 0.2);
+}
+
+.card:hover {
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-4px);
+}
+
+.card-glass {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(168, 203, 161, 0.3);
+}
+
+/* ─── Section Backgrounds ──────────────────────────── */
+.section {
+  padding: var(--spacing-section) 0;
+}
+
+.section-cream {
+  background-color: var(--color-nafas-cream);
+}
+
+.section-sage {
+  background: linear-gradient(180deg, var(--color-nafas-sage) 0%, var(--color-nafas-cream) 100%);
+}
+
+.section-dark {
+  background: linear-gradient(135deg, var(--color-nafas-primary-dark), var(--color-nafas-primary));
+  color: white;
+}
+
+.section-dark h2,
+.section-dark h3 {
+  color: white;
+}
+
+.section-dark p {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* ─── Container ────────────────────────────────────── */
+.container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+
+@media (min-width: 768px) {
+  .container {
+    padding: 0 2rem;
+  }
+}
+
+/* ─── Badge ────────────────────────────────────────── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: var(--radius-full);
+}
+
+.badge-success {
+  background: rgba(62, 155, 104, 0.1);
+  color: var(--color-nafas-success);
+}
+
+.badge-warning {
+  background: rgba(217, 154, 62, 0.1);
+  color: var(--color-nafas-warning);
+}
+
+.badge-error {
+  background: rgba(200, 90, 84, 0.1);
+  color: var(--color-nafas-error);
+}
+
+.badge-info {
+  background: rgba(74, 136, 168, 0.1);
+  color: var(--color-nafas-info);
+}
+
+/* ─── Animations ───────────────────────────────────── */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    box-shadow: 0 0 20px rgba(111, 175, 123, 0.2);
+  }
+  50% {
+    box-shadow: 0 0 40px rgba(111, 175, 123, 0.4);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.6s ease-out forwards;
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.6s ease-out forwards;
+}
+
+.animate-slide-in-right {
+  animation: slideInRight 0.6s ease-out forwards;
+}
+
+.animate-slide-in-left {
+  animation: slideInLeft 0.6s ease-out forwards;
+}
+
+/* ─── Gradient Text ────────────────────────────────── */
+.gradient-text {
+  background: linear-gradient(135deg, var(--color-nafas-primary), var(--color-nafas-primary-light));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ─── Decorative Elements ──────────────────────────── */
+.leaf-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M30 5C20 15 10 25 15 35C20 45 30 55 30 55C30 55 40 45 45 35C50 25 40 15 30 5Z' fill='rgba(168,203,161,0.05)' /%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
+/* ─── Scrollbar ────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-nafas-cream);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-nafas-secondary);
+  border-radius: var(--radius-full);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-nafas-primary-light);
+}
+
+/* ─── Selection ────────────────────────────────────── */
+::selection {
+  background: var(--color-nafas-sage);
+  color: var(--color-nafas-primary);
+}
+
+/* ─── Focus ────────────────────────────────────────── */
+:focus-visible {
+  outline: 2px solid var(--color-nafas-primary-light);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* ─── Responsive Typography ────────────────────────── */
+@media (max-width: 768px) {
+  h1 { font-size: 2rem; }
+  h2 { font-size: 1.75rem; }
+  h3 { font-size: 1.25rem; }
+  
+  .section {
+    padding: var(--spacing-section-sm) 0;
+  }
+}

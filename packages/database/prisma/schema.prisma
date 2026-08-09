@@ -1,0 +1,987 @@
+// ═══════════════════════════════════════════════════════════════
+// Nafas Nutrition Clinic — Complete Database Schema
+// ═══════════════════════════════════════════════════════════════
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────
+// AUTH & ACCESS CONTROL
+// ─────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  phone         String?   @unique
+  passwordHash  String
+  firstName     String
+  lastName      String
+  firstNameAr   String?
+  lastNameAr    String?
+  avatarUrl     String?
+  isActive      Boolean   @default(true)
+  lastLoginAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  roleId        String
+  role          Role      @relation(fields: [roleId], references: [id])
+  userPermissions UserPermission[]
+  refreshTokens   RefreshToken[]
+  activityLogs    ActivityLog[]
+  notifications   Notification[]
+
+  // Polymorphic relations
+  patient       Patient?
+  specialist    Specialist?
+
+  // Branch assignment
+  branchStaff   BranchStaff[]
+
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  name        String   @unique  // admin, nutritionist, receptionist, assistant, patient
+  nameAr      String?
+  description String?
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users           User[]
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(cuid())
+  code        String   @unique  // e.g., "patients.view", "patients.edit", "plans.create"
+  name        String
+  nameAr      String?
+  module      String   // patients, appointments, plans, measurements, staff, reports, settings
+  description String?
+  createdAt   DateTime @default(now())
+
+  rolePermissions RolePermission[]
+  userPermissions UserPermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserPermission {
+  userId       String
+  permissionId String
+  granted      Boolean @default(true) // false = explicitly denied
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, permissionId])
+  @@map("user_permissions")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  revokedAt DateTime?
+
+  @@map("refresh_tokens")
+}
+
+// ─────────────────────────────────────────────
+// PATIENTS
+// ─────────────────────────────────────────────
+
+model Patient {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  patientNumber String   @unique @default(cuid()) // Readable ID like P-001
+  dateOfBirth   DateTime?
+  gender        Gender?
+  occupation    String?
+  workNature    WorkNature?
+  referralSource String?
+  notes         String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  profile       PatientProfile?
+  goals         PatientGoal[]
+  healthInfo    PatientHealthInfo?
+  appointments  Appointment[]
+  measurements  Measurement[]
+  nutritionPlans NutritionPlan[]
+  checkIns      CheckIn[]
+  clinicalNotes ClinicalNote[]
+  documents     PatientDocument[]
+  consents      Consent[]
+  packages      PatientPackage[]
+  onboardingForm OnboardingForm?
+
+  // Branch
+  branchId      String?
+  branch        Branch?  @relation(fields: [branchId], references: [id])
+
+  @@map("patients")
+}
+
+model PatientProfile {
+  id              String   @id @default(cuid())
+  patientId       String   @unique
+  patient         Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  // Lifestyle
+  sleepHours      Float?
+  wakeUpTime      String?
+  activityLevel   ActivityLevel?
+  weeklyTrainings Int?
+  dailyWaterLiters Float?
+
+  // Food history
+  mealsPerDay     Int?
+  preferredFoods  String?  // JSON array
+  dislikedFoods   String?  // JSON array
+  foodAllergies   String?  // JSON array (self-reported)
+  eatingOutFrequency String?
+  snackingHabits  String?
+
+  updatedAt       DateTime @updatedAt
+
+  @@map("patient_profiles")
+}
+
+model PatientGoal {
+  id            String   @id @default(cuid())
+  patientId     String
+  patient       Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  goalType      GoalType
+  targetWeight  Float?
+  targetDate    DateTime?
+  description   String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("patient_goals")
+}
+
+model PatientHealthInfo {
+  id                 String   @id @default(cuid())
+  patientId          String   @unique
+  patient            Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  // Only collected when necessary, with consent
+  medicalConditions  String?  // JSON array
+  currentMedications String?  // JSON array
+  supplements        String?
+  previousDiets      String?
+  additionalNotes    String?
+
+  updatedAt          DateTime @updatedAt
+
+  @@map("patient_health_info")
+}
+
+// ─────────────────────────────────────────────
+// SPECIALISTS & SERVICES
+// ─────────────────────────────────────────────
+
+model Specialist {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title           String   // e.g., "أخصائي تغذية علاجية"
+  titleEn         String?
+  titleFr         String?
+  qualifications  String?  // JSON array
+  bio             String?
+  bioAr           String?
+  languages       String?  // JSON array ["ar", "fr", "en"]
+  photoUrl        String?
+  isAccepting     Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  services        SpecialistService[]
+  availability    Availability[]
+  blockedTimes    BlockedTime[]
+  appointments    Appointment[]
+  nutritionPlans  NutritionPlan[]
+  clinicalNotes   ClinicalNote[]
+
+  @@map("specialists")
+}
+
+model Service {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  name            String
+  nameAr          String
+  nameFr          String?
+  description     String?
+  descriptionAr   String?
+  descriptionFr   String?
+  icon            String?
+  durationMinutes Int      @default(30)
+  price           Float?
+  isActive        Boolean  @default(true)
+  sortOrder       Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  specialists     SpecialistService[]
+  appointments    Appointment[]
+  branchServices  BranchService[]
+
+  @@map("services")
+}
+
+model SpecialistService {
+  specialistId String
+  serviceId    String
+  specialist   Specialist @relation(fields: [specialistId], references: [id], onDelete: Cascade)
+  service      Service    @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([specialistId, serviceId])
+  @@map("specialist_services")
+}
+
+// ─────────────────────────────────────────────
+// APPOINTMENTS & SCHEDULING
+// ─────────────────────────────────────────────
+
+model Appointment {
+  id              String   @id @default(cuid())
+  appointmentNumber String @unique @default(cuid())
+  patientId       String
+  patient         Patient  @relation(fields: [patientId], references: [id])
+  specialistId    String
+  specialist      Specialist @relation(fields: [specialistId], references: [id])
+  serviceId       String
+  service         Service  @relation(fields: [serviceId], references: [id])
+  branchId        String?
+  branch          Branch?  @relation(fields: [branchId], references: [id])
+  roomId          String?
+  room            Room?    @relation(fields: [roomId], references: [id])
+
+  date            DateTime
+  startTime       String   // "09:00"
+  endTime         String   // "09:30"
+  status          AppointmentStatus @default(PENDING)
+  type            AppointmentType   @default(FIRST_VISIT)
+  notes           String?
+  patientNotes    String?  // Notes from patient during booking
+  cancelReason    String?
+  noShowCount     Int      @default(0)
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  statusHistory   AppointmentStatusHistory[]
+
+  @@map("appointments")
+}
+
+model AppointmentStatusHistory {
+  id            String   @id @default(cuid())
+  appointmentId String
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  fromStatus    AppointmentStatus?
+  toStatus      AppointmentStatus
+  changedBy     String?  // userId
+  reason        String?
+  createdAt     DateTime @default(now())
+
+  @@map("appointment_status_history")
+}
+
+model Availability {
+  id            String   @id @default(cuid())
+  specialistId  String
+  specialist    Specialist @relation(fields: [specialistId], references: [id], onDelete: Cascade)
+  dayOfWeek     Int      // 0=Sunday, 6=Saturday
+  startTime     String   // "09:00"
+  endTime       String   // "17:00"
+  slotDuration  Int      @default(30)   // minutes
+  bufferMinutes Int      @default(5)    // buffer between appointments
+  branchId      String?
+  branch        Branch?  @relation(fields: [branchId], references: [id])
+  isActive      Boolean  @default(true)
+
+  @@map("availability")
+}
+
+model BlockedTime {
+  id            String   @id @default(cuid())
+  specialistId  String
+  specialist    Specialist @relation(fields: [specialistId], references: [id], onDelete: Cascade)
+  date          DateTime
+  startTime     String?
+  endTime       String?
+  allDay        Boolean  @default(false)
+  reason        String?
+  createdAt     DateTime @default(now())
+
+  @@map("blocked_times")
+}
+
+// ─────────────────────────────────────────────
+// MEASUREMENTS & BODY TRACKING
+// ─────────────────────────────────────────────
+
+model MeasurementType {
+  id       String  @id @default(cuid())
+  code     String  @unique  // weight, height, bmi, body_fat, muscle_mass, etc.
+  name     String
+  nameAr   String
+  unit     String  // kg, cm, %, level
+  isActive Boolean @default(true)
+  sortOrder Int    @default(0)
+
+  measurements MeasurementValue[]
+
+  @@map("measurement_types")
+}
+
+model Measurement {
+  id            String   @id @default(cuid())
+  patientId     String
+  patient       Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  measuredBy    String?  // specialistId or userId
+  measuredAt    DateTime @default(now())
+  notes         String?
+  createdAt     DateTime @default(now())
+
+  values        MeasurementValue[]
+
+  @@map("measurements")
+}
+
+model MeasurementValue {
+  id              String   @id @default(cuid())
+  measurementId   String
+  measurement     Measurement @relation(fields: [measurementId], references: [id], onDelete: Cascade)
+  measurementTypeId String
+  measurementType   MeasurementType @relation(fields: [measurementTypeId], references: [id])
+  value           Float
+
+  @@unique([measurementId, measurementTypeId])
+  @@map("measurement_values")
+}
+
+// ─────────────────────────────────────────────
+// NUTRITION PLANS
+// ─────────────────────────────────────────────
+
+model NutritionPlan {
+  id            String   @id @default(cuid())
+  patientId     String?
+  patient       Patient? @relation(fields: [patientId], references: [id])
+  specialistId  String?
+  specialist    Specialist? @relation(fields: [specialistId], references: [id])
+
+  name          String
+  nameAr        String?
+  description   String?
+  targetCalories Float?
+  targetProtein  Float?
+  targetCarbs    Float?
+  targetFat      Float?
+
+  isTemplate    Boolean  @default(false)
+  templateName  String?
+  isActive      Boolean  @default(true)
+  startDate     DateTime?
+  endDate       DateTime?
+
+  instructions  String?  // General instructions/notes
+  instructionsAr String?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  meals         NutritionPlanMeal[]
+
+  @@map("nutrition_plans")
+}
+
+model NutritionPlanMeal {
+  id            String   @id @default(cuid())
+  planId        String
+  plan          NutritionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  name          String   // Breakfast, Snack 1, Lunch, etc.
+  nameAr        String?
+  time          String?  // "08:00"
+  sortOrder     Int      @default(0)
+  notes         String?
+  notesAr       String?
+
+  items         MealItem[]
+
+  @@map("nutrition_plan_meals")
+}
+
+model MealItem {
+  id            String   @id @default(cuid())
+  mealId        String
+  meal          NutritionPlanMeal @relation(fields: [mealId], references: [id], onDelete: Cascade)
+
+  foodId        String?
+  food          Food?    @relation(fields: [foodId], references: [id])
+  customName    String?  // If food not in library
+  customNameAr  String?
+
+  quantity      Float?
+  unit          String?  // g, ml, piece, cup, tbsp, etc.
+  isAlternative Boolean  @default(false) // Alternative option
+  alternativeGroup Int?  // Group alternatives together
+  notes         String?
+  notesAr       String?
+  sortOrder     Int      @default(0)
+
+  @@map("meal_items")
+}
+
+// ─────────────────────────────────────────────
+// FOOD LIBRARY
+// ─────────────────────────────────────────────
+
+model FoodCategory {
+  id       String  @id @default(cuid())
+  name     String
+  nameAr   String
+  nameFr   String?
+  icon     String?
+  sortOrder Int    @default(0)
+
+  foods    Food[]
+
+  @@map("food_categories")
+}
+
+model Food {
+  id            String   @id @default(cuid())
+  name          String
+  nameAr        String
+  nameFr        String?
+  categoryId    String
+  category      FoodCategory @relation(fields: [categoryId], references: [id])
+
+  // Per serving
+  servingSize   Float?
+  servingUnit   String?  // g, ml, piece
+  calories      Float?
+  protein       Float?
+  carbohydrates Float?
+  fat           Float?
+  fiber         Float?
+  sodium        Float?
+
+  isLocal       Boolean  @default(false) // Algerian local food
+  isVerified    Boolean  @default(false) // Verified by specialist
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  mealItems     MealItem[]
+
+  @@map("foods")
+}
+
+// ─────────────────────────────────────────────
+// WEEKLY CHECK-INS
+// ─────────────────────────────────────────────
+
+model CheckIn {
+  id            String   @id @default(cuid())
+  patientId     String
+  patient       Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  weekNumber    Int?
+  submittedAt   DateTime @default(now())
+
+  // Quick metrics
+  currentWeight Float?
+  adherenceLevel Int?    // 1-10
+  hungerLevel   Int?     // 1-10
+  energyLevel   Int?     // 1-10
+  sleepQuality  Int?     // 1-10
+  trainingCount Int?
+  mainDifficulty String?
+  notes         String?
+
+  // Review
+  reviewedBy    String?  // specialist userId
+  reviewedAt    DateTime?
+  reviewNotes   String?
+  isFlagged     Boolean  @default(false)
+  flagReason    String?
+
+  @@map("checkins")
+}
+
+// ─────────────────────────────────────────────
+// CLINICAL NOTES & DOCUMENTS
+// ─────────────────────────────────────────────
+
+model ClinicalNote {
+  id            String   @id @default(cuid())
+  patientId     String
+  patient       Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  specialistId  String
+  specialist    Specialist @relation(fields: [specialistId], references: [id])
+  content       String
+  type          NoteType @default(GENERAL)
+  isPrivate     Boolean  @default(false) // Only visible to author
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("clinical_notes")
+}
+
+model PatientDocument {
+  id            String   @id @default(cuid())
+  patientId     String
+  patient       Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  name          String
+  type          DocumentType
+  filePath      String
+  fileSize      Int?
+  mimeType      String?
+  uploadedBy    String   // userId
+  createdAt     DateTime @default(now())
+
+  @@map("patient_documents")
+}
+
+// ─────────────────────────────────────────────
+// NOTIFICATIONS
+// ─────────────────────────────────────────────
+
+model Notification {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String
+  titleAr       String?
+  message       String
+  messageAr     String?
+  type          NotificationType
+  channel       NotificationChannel @default(IN_APP)
+  isRead        Boolean  @default(false)
+  readAt        DateTime?
+  actionUrl     String?
+  metadata      String?  // JSON
+  createdAt     DateTime @default(now())
+
+  @@map("notifications")
+}
+
+model NotificationLog {
+  id            String   @id @default(cuid())
+  channel       NotificationChannel
+  recipient     String   // email, phone, userId
+  subject       String?
+  content       String
+  status        String   // sent, failed, pending
+  errorMessage  String?
+  sentAt        DateTime @default(now())
+
+  @@map("notification_logs")
+}
+
+// ─────────────────────────────────────────────
+// PACKAGES
+// ─────────────────────────────────────────────
+
+model Package {
+  id            String   @id @default(cuid())
+  name          String
+  nameAr        String
+  nameFr        String?
+  description   String?
+  descriptionAr String?
+  price         Float?
+  features      String?  // JSON array
+  featuresAr    String?  // JSON array
+  followUpCount Int?     // Number of follow-ups included
+  durationWeeks Int?
+  isActive      Boolean  @default(true)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  patientPackages PatientPackage[]
+
+  @@map("packages")
+}
+
+model PatientPackage {
+  id            String   @id @default(cuid())
+  patientId     String
+  patient       Patient  @relation(fields: [patientId], references: [id])
+  packageId     String
+  package       Package  @relation(fields: [packageId], references: [id])
+  startDate     DateTime
+  endDate       DateTime?
+  status        PackageStatus @default(ACTIVE)
+  followUpsUsed Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  @@map("patient_packages")
+}
+
+// ─────────────────────────────────────────────
+// CRM / LEADS
+// ─────────────────────────────────────────────
+
+model Lead {
+  id            String   @id @default(cuid())
+  name          String
+  phone         String?
+  email         String?
+  sourceId      String?
+  source        LeadSource? @relation(fields: [sourceId], references: [id])
+  status        LeadStatus @default(NEW)
+  notes         String?
+  assignedTo    String?  // userId
+  convertedToPatientId String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("leads")
+}
+
+model LeadSource {
+  id     String @id @default(cuid())
+  name   String @unique  // instagram, facebook, google, website, referral, walk_in
+  nameAr String?
+  leads  Lead[]
+
+  @@map("lead_sources")
+}
+
+// ─────────────────────────────────────────────
+// BRANCHES & ROOMS
+// ─────────────────────────────────────────────
+
+model Branch {
+  id            String   @id @default(cuid())
+  name          String
+  nameAr        String
+  address       String?
+  addressAr     String?
+  phone         String?
+  email         String?
+  latitude      Float?
+  longitude     Float?
+  isActive      Boolean  @default(true)
+  isMain        Boolean  @default(false)
+  workingHours  String?  // JSON
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  rooms         Room[]
+  staff         BranchStaff[]
+  services      BranchService[]
+  patients      Patient[]
+  appointments  Appointment[]
+  availability  Availability[]
+
+  @@map("branches")
+}
+
+model Room {
+  id       String  @id @default(cuid())
+  branchId String
+  branch   Branch  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  name     String
+  nameAr   String?
+  isActive Boolean @default(true)
+
+  appointments Appointment[]
+
+  @@map("rooms")
+}
+
+model BranchStaff {
+  branchId String
+  userId   String
+  branch   Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([branchId, userId])
+  @@map("branch_staff")
+}
+
+model BranchService {
+  branchId  String
+  serviceId String
+  branch    Branch  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([branchId, serviceId])
+  @@map("branch_services")
+}
+
+// ─────────────────────────────────────────────
+// CONTENT (Articles, FAQ, Success Stories)
+// ─────────────────────────────────────────────
+
+model Article {
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  title         String
+  titleAr       String?
+  content       String
+  contentAr     String?
+  excerpt       String?
+  excerptAr     String?
+  category      String?
+  coverImage    String?
+  authorId      String?
+  isPublished   Boolean  @default(false)
+  publishedAt   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("articles")
+}
+
+model FAQ {
+  id            String   @id @default(cuid())
+  question      String
+  questionAr    String?
+  answer        String
+  answerAr      String?
+  category      String?
+  sortOrder     Int      @default(0)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  @@map("faqs")
+}
+
+model SuccessStory {
+  id            String   @id @default(cuid())
+  title         String?
+  titleAr       String?
+  goal          String
+  goalAr        String?
+  durationWeeks Int?
+  weightChange  Float?
+  waistChange   Float?
+  bodyFatChange Float?
+  testimonial   String?
+  testimonialAr String?
+  hasConsent    Boolean  @default(false)
+  isPublished   Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  @@map("success_stories")
+}
+
+// ─────────────────────────────────────────────
+// SYSTEM
+// ─────────────────────────────────────────────
+
+model ActivityLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  action     String   // e.g., "patient.view", "plan.update", "measurement.create"
+  entityType String?  // e.g., "patient", "nutrition_plan"
+  entityId   String?
+  details    String?  // JSON with old/new values if applicable
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("activity_logs")
+}
+
+model Consent {
+  id          String   @id @default(cuid())
+  patientId   String
+  patient     Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  type        ConsentType
+  isGranted   Boolean  @default(false)
+  grantedAt   DateTime?
+  revokedAt   DateTime?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+
+  @@map("consents")
+}
+
+model OnboardingForm {
+  id            String   @id @default(cuid())
+  patientId     String   @unique
+  patient       Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  token         String   @unique @default(cuid())
+  isCompleted   Boolean  @default(false)
+  completedAt   DateTime?
+  formData      String?  // JSON with all form fields
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+
+  @@map("onboarding_forms")
+}
+
+model ClinicSettings {
+  id              String   @id @default(cuid())
+  key             String   @unique
+  value           String
+  type            String   @default("string") // string, number, boolean, json
+  description     String?
+  updatedAt       DateTime @updatedAt
+
+  @@map("clinic_settings")
+}
+
+// ─────────────────────────────────────────────
+// ENUMS
+// ─────────────────────────────────────────────
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum WorkNature {
+  SEDENTARY    // مكتبي
+  LIGHT        // خفيف
+  MODERATE     // متوسط
+  ACTIVE       // نشط
+  VERY_ACTIVE  // نشط جداً
+}
+
+enum ActivityLevel {
+  SEDENTARY
+  LIGHTLY_ACTIVE
+  MODERATELY_ACTIVE
+  VERY_ACTIVE
+  EXTREMELY_ACTIVE
+}
+
+enum GoalType {
+  WEIGHT_LOSS
+  WEIGHT_GAIN
+  MUSCLE_BUILDING
+  BODY_RECOMPOSITION
+  CLINICAL_NUTRITION
+  SPORTS_PERFORMANCE
+  HEALTHY_EATING
+  CHILD_NUTRITION
+  LIFESTYLE
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  CHECKED_IN
+  IN_CONSULTATION
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+  RESCHEDULED
+}
+
+enum AppointmentType {
+  FIRST_VISIT
+  FOLLOW_UP
+  ASSESSMENT
+  ONLINE
+}
+
+enum NoteType {
+  GENERAL
+  CONSULTATION
+  FOLLOW_UP
+  CLINICAL
+}
+
+enum DocumentType {
+  LAB_RESULT
+  NUTRITION_PLAN_PDF
+  CONSENT_FORM
+  REFERRAL
+  OTHER
+}
+
+enum NotificationType {
+  APPOINTMENT_CONFIRMATION
+  APPOINTMENT_REMINDER
+  APPOINTMENT_CANCELLED
+  CHECKIN_REMINDER
+  NEW_PLAN
+  FOLLOW_UP_DUE
+  NEW_BOOKING
+  PATIENT_CHECKED_IN
+  CHECKIN_REVIEW
+  SYSTEM
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  SMS
+  WHATSAPP
+  PUSH
+}
+
+enum PackageStatus {
+  ACTIVE
+  COMPLETED
+  EXPIRED
+  CANCELLED
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  APPOINTMENT_BOOKED
+  FIRST_VISIT_COMPLETED
+  ACTIVE_PATIENT
+  FOLLOW_UP_NEEDED
+  INACTIVE
+}
+
+enum ConsentType {
+  DATA_COLLECTION
+  MARKETING
+  SUCCESS_STORY
+  HEALTH_DATA
+}
